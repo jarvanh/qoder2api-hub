@@ -85,7 +85,7 @@ from qoder_accounts import (get_realm_config, gateway_candidates,
                             local_vm_status, next_daily_reset)
 from pathlib import Path
 
-VERSION = "1.9.20"  # fork 维护版：并入上游 v1.10.5（#177 用量模型列 + #178 上游失败报告）+ fork 排队/重试/计量语义
+VERSION = "1.9.21"  # fork 维护版：并入上游 v1.10.6（#179 活动资格未知态 + 新账号引导）+ fork 排队/重试/计量语义
 
 CURRENT_REALM = os.environ.get("QD_PROXY_DEFAULT_REALM", "cn")
 
