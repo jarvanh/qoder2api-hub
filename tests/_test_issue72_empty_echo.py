@@ -55,10 +55,14 @@ try:
 except Exception as exc:
     _raised2 = exc
 _text = b"".join(_chunks).decode("utf-8", "replace")
-check("#72 未声明 tools 时仍按原样吞掉（不抛错）",
-      _raised2 is None, type(_raised2).__name__ if _raised2 else None)
+# issue #181: swallowing the echo leaves no visible answer, so the turn is failed
+# instead of being reported as a successful empty stop.
+check("#72 未声明 tools 时吞掉回声后没有正文 -> 按空回合失败",
+      isinstance(_raised2, P.EmptyToolEcho), type(_raised2).__name__ if _raised2 else None)
 check("#72 吞掉后 marker 不会透传给用户",
       "请求调用工具" not in _text, _text[:80])
+check("#72 失败信息不包含上游正文",
+      "请求调用工具" not in (getattr(_raised2, "detail", "") or ""))
 
 # ---------------------------------------------------------------- 非流式 + 出口
 # 截断数组与纯 marker 都表示工具调用丢失，不能按正常成功结束。

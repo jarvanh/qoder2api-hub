@@ -161,15 +161,15 @@ try:
               _agg["choices"][0]["message"]["content"] == "AB"
               and _agg["choices"][0]["finish_reason"] == "stop",
               _agg["choices"][0])
-    _ok6b, _agg_only = _no_raise(
-        "aggregate_stream 整条流只有异常帧也不抛异常",
-        lambda: P.aggregate_stream(_Stream([_envelope("[1,2,3]")]), "m", None,
-                                   holder={}))
-    if _ok6b:
-        check("整条流只有一个异常帧：空正文 + stop，不抛异常",
-              _agg_only["choices"][0]["message"]["content"] == ""
-              and _agg_only["choices"][0]["finish_reason"] == "stop",
-              _agg_only["choices"][0])
+    # issue #181: non-dict frames are skipped, so a stream made only of them leaves
+    # no answer at all. That is an empty turn and must fail, not return stop with "".
+    _only_bad = None
+    try:
+        P.aggregate_stream(_Stream([_envelope("[1,2,3]")]), "m", None, holder={})
+    except Exception as exc:
+        _only_bad = exc
+    check("整条流只有异常帧 -> 空回合失败（不是空正文 + stop）",
+          isinstance(_only_bad, P.EmptyToolEcho), type(_only_bad).__name__ if _only_bad else None)
 
     print()
     print("[7] 集成：异常帧走完整 Anthropic 流式管线"

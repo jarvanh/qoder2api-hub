@@ -27,40 +27,20 @@ check("#87 fast 模式给中文原因", "排队" in _msg and _et == "upstream_qu
 check("#158 排队原因保留未知，不排除账号/出口因素",
       "原因未确认" in _msg and "不是你的 Key" not in _msg, _msg[:120])
 
-# ---------------------------------------------------------------- visible 等待
-print("[87] visible_queue_acquire")
-_events = []
-_calls = {"n": 0}
-
-
-def _reopen_ok():
-    _calls["n"] += 1
-    return ("upstream", "account", "body")
-
-
-_got = P.visible_queue_acquire(P.UpstreamQueued(1, "10605", waited=0),
-                               _reopen_ok, lambda k, i: _events.append((k, i)),
-                               budget_secs=10)
-check("#87 排队后重试成功 -> 返回 upstream", _got and _got[0] == "upstream")
-check("#87 等待期间至少发一次 queue 提示",
-      any(k == "queue" for k, _ in _events), _events[:2])
-
-
-def _reopen_always_queue():
-    raise P.UpstreamQueued(60, "10605 again", waited=0)
-
-
-_events2 = []
-_got2 = P.visible_queue_acquire(P.UpstreamQueued(60, "10605", waited=0),
-                                _reopen_always_queue,
-                                lambda k, i: _events2.append((k, i)),
-                                budget_secs=1, started=0)
-check("#87 超预算返回 None 且发 timeout",
-      _got2 is None and any(k == "timeout" for k, _ in _events2))
-_timeout_info = [i for k, i in _events2 if k == "timeout"][0]
-check("#87 timeout 带中文原因与预算",
-      "排队" in (_timeout_info.get("message") or "")
-      and _timeout_info.get("budget_seconds") == 1, _timeout_info)
+# ---------------------------------------------------------------- 建流前排队
+print("[87/#181] 建流前的排队不再挂起")
+_src_q = open(os.path.join(ROOT, "qoder_proxy.py"), encoding="utf-8").read()
+check("#181 流内等待队列的辅助已移除（失败一律走 HTTP 状态）",
+      "def visible_queue_acquire(" not in _src_q
+      and "_queue_error_frame(" not in _src_q)
+check("#181 首帧前有静默窗口，窗口内不提交响应头",
+      "PRESTREAM_GRACE_SECS" in _src_q
+      and "(time.time() - t_start) < PRESTREAM_GRACE_SECS" in _src_q)
+check("#181 建流前排队三处入口都是直接 503",
+      _src_q.count("retry_after=exc.retry_after)") >= 3,
+      _src_q.count("retry_after=exc.retry_after)"))
+check("#87 排队仍映射为 503 而不是 403/429",
+      P.UpstreamQueued(30, "10605").status == 503)
 
 # ---------------------------------------------------------------- Responses 回读
 print("[87] Responses 路径与兼容字段")

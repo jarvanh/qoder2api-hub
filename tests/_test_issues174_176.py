@@ -62,7 +62,10 @@ for model, key, wire, display in [
     ("CUSTOM_MODEL", "auto", "auto", "auto"),
     ("CUSTOM_MODEL", "CUSTOM_MODEL", "auto", "auto"),
 ]:
-    chunk = {"model": wire, "choices": [{"index": 0, "delta": {"reasoning_content": "thought"}, "finish_reason": "stop"}]}
+    # issue #181: a reasoning-only turn is no longer a successful completion, so the
+    # identity fixture carries real content; reasoning is still present to prove both
+    # are kept apart.
+    chunk = {"model": wire, "choices": [{"index": 0, "delta": {"content": "x", "reasoning_content": "thought"}, "finish_reason": "stop"}]}
     data = ("data: " + json.dumps({"statusCodeValue": 200, "body": json.dumps(chunk)}) + "\n\n").encode()
     ctx = {"requested_model": model, "upstream_model_key": key, "resolved_model": None}
     stream = io.BytesIO(data)

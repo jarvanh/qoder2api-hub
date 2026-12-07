@@ -87,8 +87,8 @@ retry_after / queue_count: TARGET
 
 ## 6. 等待与停止条件
 
-- `QD_QUEUE_WAIT_MODE=visible` 是当前默认，流式报告进度；`fast` 快速返回带 `Retry-After` 的 503；`wait` 保留静默等待兼容路径。不要把模式切换当成恢复上游服务。
-- 当前等待配置默认：`QD_QUEUE_MAX_ROUNDS=3`、`QD_QUEUE_WAIT_MAX_SECS=180`、`QD_QUEUE_WAIT_BUDGET_SECS=600`、`QD_QUEUE_WAIT_JITTER=2`。不同路径受各自轮次/总预算控制；本文不提高这些值。
+- 排队在任何内容产出之前到达时，网关一律返回带 `Retry-After` 的 503（流式也一样），不再先开流再等待；`QD_QUEUE_WAIT_MODE` 的 `visible` 与 `fast` 在失败可见性上已无差别，`wait` 保留静默等待兼容路径。不要把模式切换当成恢复上游服务。
+- 当前等待配置默认：`QD_QUEUE_MAX_ROUNDS=3`、`QD_QUEUE_WAIT_MAX_SECS=180`、`QD_QUEUE_WAIT_BUDGET_SECS=600`、`QD_QUEUE_WAIT_JITTER=2`、`QD_PRESTREAM_GRACE_SECS=25`。不同路径受各自轮次/总预算控制；本文不提高这些值。
 - 排队后尊重上游建议等待，避免网关和 SDK 各自多层重试；总预算或次数耗尽即停止，记录最终状态，不无穷重开流。
 - 若有明确的凭证过期、套餐权限或版本门错误，按该错误分别核对授权、资格或升级；不要把所有 403、429 或 10605 归为同一种原因。
 - 验收以事实为准：解析字段正确、作用域隔离、有限重试、成功只重置匹配作用域、公开输出无敏感信息。没有经测量的成功率目标，不承诺固定排队率或更换网络后的成功率。

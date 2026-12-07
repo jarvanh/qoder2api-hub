@@ -17,12 +17,12 @@ print("[#99] 源码守卫")
 check("anthropic 入口有 UpstreamQueued 分支", "except UpstreamQueued as exc:" in _blk)
 check("排队分支在 except UpstreamStatus 之前",
       _blk.index("except UpstreamQueued") < _blk.index("except UpstreamStatus"))
-check("visible 流式走流内等待 visible_queue_acquire",
-      "visible_queue_acquire(" in _blk)
-check("排队事件用 anthropic flavor",
-      '_queue_notice("anthropic"' in _blk and '_queue_error_frame(' in _blk)
-check("fast / 非流式 503 带 Retry-After",
+check("#181 建流前的排队一律 503（不再先提交再流内等待）",
+      "visible_queue_acquire(" not in _blk and "_sse_begin()" not in _blk.split(
+          "except UpstreamQueued")[1].split("except UpstreamStatus")[0])
+check("排队分支带 Retry-After",
       "retry_after=exc.retry_after" in _blk)
+check("#181 排队记录一条 503 错误行", "record_error(model, 503, exc.detail," in _blk)
 check("兜底 UpstreamStatus 也透传 retry_after",
       'retry_after=getattr(exc, "retry_after", None)' in _blk)
 
@@ -92,38 +92,19 @@ check("fast：503 + Retry-After",
       _cap2.get("code") == 503 and _cap2.get("retry_after") == 30, _cap2)
 check("fast：不建 SSE 流", _cap2.get("kind") != "sse", _cap2.get("kind"))
 
-print("[#99] visible + 流式：流内等待，发排队帧，超预算给 event: error")
+print("[#99/#181] visible + 流式：排队在建流前 -> 503，不再挂起 190 秒")
 _cap3 = {}
 _h3 = _handler(_cap3)
-_seen = {}
-
-
-def _fake_acquire(seed, reopen, emit, budget_secs=None, started=None):
-    _seen["seed"] = (seed.status, seed.retry_after)
-    emit("queue", {"waited_seconds": 7, "budget_seconds": 600, "message": "排队中"})
-    emit("timeout", {"waited_seconds": 600, "budget_seconds": 600,
-                     "message": "排队超时"})
-    return None
-
-
-_real_acq = P.visible_queue_acquire
-P.visible_queue_acquire = _fake_acquire
 P.open_upstream = _boom
 try:
     P.Handler._handle_anthropic(_h3, "/v1/messages",
                                 dict(_payload, stream=True))
 finally:
-    P.visible_queue_acquire = _real_acq
     P.open_upstream = _real
-
-_frames = "".join(_cap3.get("frames") or [])
-check("建了 SSE 流（流内等待）", _cap3.get("kind") == "sse", _cap3.get("kind"))
-check("传给 acquire 的是 503 + retry_after", _seen.get("seed") == (503, 30), _seen.get("seed"))
-check("发了 anthropic ping 排队帧",
-      "event: ping" in _frames and "qoder_queue" in _frames, _frames[:120])
-check("超预算发 event: error（overloaded_error）",
-      "event: error" in _frames and "overloaded_error" in _frames)
-check("超预算后关流、不返回 _error",
-      _cap3.get("ended") is True and _cap3.get("kind") != "error", _cap3.get("kind"))
+check("visible + 流式：503 + Retry-After=30",
+      _cap3.get("code") == 503 and _cap3.get("retry_after") == 30, _cap3)
+check("visible + 流式：不建 SSE 流（错误对任何客户端都可见）",
+      _cap3.get("kind") != "sse" and not _cap3.get("frames"), _cap3.get("kind"))
+check("文案说明排队", "排队" in (_cap3.get("msg") or ""), (_cap3.get("msg") or "")[:60])
 
 finish()

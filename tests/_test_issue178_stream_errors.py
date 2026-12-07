@@ -193,13 +193,16 @@ with tempfile.TemporaryDirectory(prefix="q178-") as tmp:
             errors.reset_mock()
             status, headers, body = post(server, CHAT, True)
             items = events(body)
-            check("visible mode: in-stream queue keeps the stream and announces the wait",
-                  status == 200 and any("qoder_queue" in i for i in items)
-                  and any((i.get("error") or {}).get("type") == "upstream_queued" for i in items)
-                  and body.rstrip().endswith("data: [DONE]") and state["calls"] == 4, (status, state["calls"], body[-200:]))
-            check("visible mode: the queue notice precedes the error frame",
-                  next(i for i, e in enumerate(items) if "qoder_queue" in e)
-                  < next(i for i, e in enumerate(items) if "error" in e))
+            # issue #181: a queue before any output is answered with an HTTP status in
+            # every mode. Holding a 200 stream open and writing the reason into it made
+            # ZCode report "model returned no text" after ~190 s.
+            check("visible mode: in-stream queue before output -> 503 + Retry-After",
+                  status == 503 and headers.get("Retry-After") == "30"
+                  and json.loads(body)["error"]["type"] == "upstream_queued"
+                  and "data:" not in body and state["calls"] == 1,
+                  (status, state["calls"], body[:200]))
+            check("visible mode: no queue progress frame inside a stream",
+                  "qoder_queue" not in body)
 
             state.update(mode="queue", calls=0)
             errors.reset_mock()
