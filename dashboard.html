@@ -7798,19 +7798,34 @@ function effortCell(r){
   const hasEff = Object.prototype.hasOwnProperty.call(r, 'reasoning_effort');
   const req = hasReq ? String(r.reasoning_effort_requested || '') : '';
   const eff = hasEff ? String(r.reasoning_effort || '') : '';
+  // issue #182：目录口径（默认档 / 支持档位 / 是否标记为思考模型）与请求、下发三态一起展示，
+  // 「没请求」不再等于「上游没思考」——目录默认档就是上游会用的档位。
+  const hasDef = Object.prototype.hasOwnProperty.call(r, 'reasoning_effort_default');
+  const dflt = hasDef ? String(r.reasoning_effort_default || '') : '';
+  const sup = Object.prototype.hasOwnProperty.call(r, 'reasoning_effort_supported')
+    ? String(r.reasoning_effort_supported || '') : '';
+  const notReasoning = r.reasoning_model_is_reasoning === false;
+  const catalog = (sup ? '目录支持档位：' + sup + '；' : '')
+    + (dflt ? '目录默认档：' + dflt + '；' : '')
+    + (notReasoning ? '目录未把该模型标记为思考模型，官方客户端对它不下发任何档位。' : '');
+  const flag = notReasoning
+    ? ' <span class="hint" title="目录 is_reasoning=false：官方客户端对该模型不下发 reasoning_effort，网关仍按请求转发，上游是否采纳未确认">（目录未标记思考模型）</span>'
+    : '';
   if(!hasReq && !hasEff){
     const labels = {budget_unsupported: '预算未映射', enabled_default: '已请求启用，沿用模型默认',
                     unrecognized: '未识别的思考参数'};
     if(Object.prototype.hasOwnProperty.call(labels, r.reasoning_intent))
-      return '<span class="badge warn">' + esc(labels[r.reasoning_intent]) + '</span>';
+      return '<span class="badge warn" title="' + esc(catalog) + '">' + esc(labels[r.reasoning_intent]) + '</span>' + flag;
+    if(hasDef && dflt)
+      return '<span style="color:var(--dim)" title="' + esc(catalog || '客户端未请求档位') + '">未指定 → 上游默认 ' + esc(dflt) + '</span>' + flag;
     return '<span style="color:var(--dim)" title="这一行没有档位字段（旧行，或客户端未请求该参数）">—</span>';
   }
   if(hasEff && eff === ''){
-    return '<span class="badge bad" title="客户端请求 ' + esc(req || '?') + '，归一化后未下发给上游（模型无档位表或被丢弃）">' + mono(req || '?') + ' → 未下发</span>';
+    return '<span class="badge bad" title="客户端请求 ' + esc(req || '?') + '，归一化后未下发给上游（模型无档位表或被丢弃）。' + esc(catalog) + '">' + mono(req || '?') + ' → 未下发</span>' + flag;
   }
-  if(!hasReq) return mono(eff) + ' <span style="color:var(--dim);font-size:10px">服务端默认</span>';
-  if(eff === req) return '<span class="badge ok" title="请求 ' + esc(req) + '，实际下发 ' + esc(eff) + '：原样透传">' + mono(req) + '</span>';
-  return '<span class="badge warn" title="请求 ' + esc(req) + '，实际下发 ' + esc(eff) + '：归一化时被挪档">' + mono(req) + ' → ' + mono(eff) + '</span>';
+  if(!hasReq) return mono(eff) + ' <span style="color:var(--dim);font-size:10px">服务端默认</span>' + flag;
+  if(eff === req) return '<span class="badge ok" title="请求 ' + esc(req) + '，实际下发 ' + esc(eff) + '：原样透传。' + esc(catalog) + '">' + mono(req) + '</span>' + flag;
+  return '<span class="badge warn" title="请求 ' + esc(req) + '，实际下发 ' + esc(eff) + '：归一化时被挪档。' + esc(catalog) + '">' + mono(req) + ' → ' + mono(eff) + '</span>' + flag;
 }
 
 // issue #129 后续：积分三段拆分单元格（非缓存输入 / 缓存输入 / 输出）

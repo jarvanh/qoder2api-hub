@@ -112,8 +112,8 @@ check("realm=None → False（回归本体）", _enabled(None) is False)
 check("intl + dfmodel → True（上游 v1.9.x 起 INTL 默认放开）", _enabled("intl") is True)
 check("cn + kimi（fork 加白保留）→ True",
       _enabled("cn", model="Kimi-K2", key="kimi") is True)
-check("cn + 未验证 provider → False",
-      _enabled("cn", model="MiniMax-M3.1-Flash", key="mmodel") is False)
+check("cn + MiniMax/mmodel（上游 #183 起加白）→ True",
+      _enabled("cn", model="MiniMax-M3.1-Flash", key="mmodel") is True)
 check("cn + 未知 provider → False",
       _enabled("cn", model="unknown-fixture", key="unknown-fixture") is False)
 check("cn + tool id 不齐 → False（fail-safe）", _enabled("cn", ids_ok=False) is False)

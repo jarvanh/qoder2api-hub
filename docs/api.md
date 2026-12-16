@@ -86,6 +86,8 @@ curl -sS -X POST 'http://HOST/diag/queue' \
 - 流内失败帧：Chat Completions 为 `data: {"error": …}` 后接 `[DONE]`，Responses 为 `response.failed`，Anthropic 为 `event: error`。上游一条数据行都没有、或整轮既没有正文也没有工具调用时同样以失败收尾（HTTP 502 或对应的流内失败帧），不会返回“成功但没有内容”。
 - 不再需要为某个客户端单独切换模式：默认的 `QD_QUEUE_WAIT_MODE=visible` 在失败可见性上已与 `fast` 一致；`wait` 仅保留兼容的静默等待。
 
+响应头 `X-Qoder-Reasoning-Effort`（v1.10.8 起）给出本次思考档位的审计：`requested`（客户端请求，缺省为 `absent`）、`sent`（实际写进上游参数的值）、`default` 与 `supported`（官方目录的默认档与支持档位）、`catalog_is_reasoning`（目录是否把该模型标记为思考模型）。上游是否真的按档位执行需要实测，见 [思考档位](<models.md#思考档位>) 与 `scripts/probe_reasoning_effort.py`。
+
 持续现象需要**同账号、同时间窗口、同区域、同明确模型**对照官方客户端与网关，保持输入/出口等变量一致、顺序执行并记录起止时间。共同排队或仅网关排队都不足以单独确认容量或策略原因；将脱敏结构化结果交官方支持确认标签含义、账号/套餐资格和服务状态。不要通过换身份/账号/出口绕过，也没有住宅 IP 必定恢复的保证。完整操作见 [持续排队排查手册](<risk-control-playbook.md>)。
 
 ## 输出上限（max_tokens）

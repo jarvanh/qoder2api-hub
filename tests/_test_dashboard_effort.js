@@ -55,6 +55,25 @@ check('预算未映射/明确启用/未知参数拥有独立审计展示',
   && /沿用模型默认/.test(api.effortCell({ reasoning_intent: 'enabled_default' }))
   && /未识别的思考参数/.test(api.effortCell({ reasoning_intent: 'unrecognized' })));
 
+// —— issue #182：目录口径（默认档 / 支持档位 / 是否标记为思考模型）——
+const noReq = api.effortCell({ reasoning_effort_default: 'high', reasoning_effort_supported: 'low,high,max' });
+check('#182 未请求档位时显示「未指定 → 上游默认 X」而不是「—」',
+  /未指定 → 上游默认/.test(noReq) && /high/.test(noReq) && !/未下发/.test(noReq));
+check('#182 目录支持档位写进 tooltip', /目录支持档位：low,high,max/.test(noReq));
+const flagged = api.effortCell({ reasoning_effort_requested: 'low', reasoning_effort: 'low',
+  reasoning_effort_default: 'high', reasoning_effort_supported: 'low,high,max',
+  reasoning_model_is_reasoning: false });
+check('#182 目录未标记思考模型时追加提示', /目录未标记思考模型/.test(flagged) && /badge ok/.test(flagged));
+check('#182 提示说明官方客户端不下发档位', /官方客户端/.test(flagged));
+const flaggedDefault = api.effortCell({ reasoning_effort_default: 'high', reasoning_model_is_reasoning: false });
+check('#182 未请求 + 未标记思考模型也提示', /目录未标记思考模型/.test(flaggedDefault));
+check('#182 标记为思考模型的行不出现该提示',
+  !/目录未标记思考模型/.test(api.effortCell({ reasoning_effort_requested: 'low', reasoning_effort: 'low',
+    reasoning_model_is_reasoning: true })));
+check('#182 旧行（无目录字段）仍显示「—」', /—/.test(api.effortCell({})) && !/上游默认/.test(api.effortCell({})));
+check('#182 档位值按纯文本转义',
+  /&lt;img/.test(api.effortCell({ reasoning_effort_requested: '<img src=x>', reasoning_effort: 'low' })));
+
 // —— Key 列四态 ——
 check('缺 key_id → 「历史行未记录 Key」', /历史行未记录 Key/.test(api.keyCell({})));
 check('legacy → 「默认（面板切换）」', /默认（面板切换）/.test(api.keyCell({ key_id: 'legacy' })));

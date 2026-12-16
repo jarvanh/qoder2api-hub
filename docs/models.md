@@ -98,15 +98,46 @@
 - 模型只支持开关思考、没有档位表时：不下发档位，只保留 `none`（关闭思考）
 - 模型完全没有思考配置（例如 `auto`）：原样透传
 
-示例（以官方目录为准）：
+归一化示例（**内置快照**里的取值，动态目录可能已经不同，以 `/v1/models` 的 `reasoning_efforts` / `reasoning_default_effort` 为准）：
 
 | 模型 | 支持的档位 | 默认 | 归一化示例 |
 |---|---|---|---|
 | Qwen3.8-Max / Qwen3.8-Flash | `low` / `medium` / `xhigh` | `medium` | `high` → `medium`，`max` → `xhigh` |
-| DeepSeek-Flash | `low` / `high` / `max` | `max` | `medium` → `high`，`xhigh` → `max` |
+| DeepSeek-Flash | `low` / `high` / `max` | 快照 `max`，动态目录 `high` | `medium` → `high`，`xhigh` → 偏向默认档 |
 | Qwen3.7-Plus | 只能开或关 | — | 只有 `none` 生效 |
 
 请求里的写法支持 `reasoning_effort`、`reasoning.effort`、`thinking.effort` 或 `thinking.level`。
+
+**OpenAI 四档在只有 low/high/max 的模型上会被挪档**：`medium` → `high`，`xhigh` → 距离相同时偏向目录默认档。客户端作者容易以为档位生效了——面板「最近请求」的档位列会显示 `medium → high`（黄），响应头 `X-Qoder-Reasoning-Effort` 也会同时给出请求值与实际下发值。
+
+### 官方客户端怎么发（静态分析结论）
+
+依据：官方发行包 `@qodercn-ai/qoderclicn` 1.1.111（国内版）与 `@qoder-ai/qodercli` 1.1.89（国际版），公开 npm tarball，只读分析压缩后的 JavaScript，未绕过认证。
+
+- 目录条目的 `is_reasoning` 决定模型是否「支持思考」：`capabilities.reasoning.supported = is_reasoning === true`；为 false 时连档位选择器都不显示。
+- 构造出站参数时先判断 `if (!model.capabilities.reasoning.supported) return;` —— **这类模型完全不下发 `reasoning_effort`，连 `none` 也不发**，由上游按自己的默认档思考。
+- 支持思考的模型：配置为关闭时发 `none`；否则用户选了档位就发该档位，没选就发目录默认档。
+
+因此国内版 DeepSeek-Flash（目录 `is_reasoning=false`，但 `thinking_config` 里声明了 low/high/max）在官方客户端里**没有任何档位可控**，只能吃上游默认档。
+
+### 网关怎么发，以及怎么查
+
+- 客户端没请求档位：不下发，与官方客户端一样由上游默认档决定（目录默认档会写进审计行）。
+- 客户端请求了档位：按目录归一化后下发，**包括 `is_reasoning=false` 的模型**。这是与官方客户端的已知差异：网关无法确认上游对这类模型是否采纳该字段，所以不替上游做决定，只把事实写进审计，并对每个模型打印一次 WARN。
+- 想确认「`none` 是否真能关思考」「`low` 是否真的更轻」，用同一提示词逐档实测：
+
+  `python scripts/probe_reasoning_effort.py --model DeepSeek-Flash`
+
+  脚本只发普通对话请求，输出每档的 `reasoning_tokens` 与审计头；各档几乎相同说明上游忽略了档位。**维护者 2026-12-14 复测时上游对所有推理请求返回 10605 排队（queueType p4），无法取得 reasoning_tokens**，上游恢复后需要重跑才能给出实测结论；在此之前不要把「档位有效」当成已知事实。
+
+可诊断信号（v1.10.8 起）：
+
+| 位置 | 内容 |
+|---|---|
+| 响应头 `X-Qoder-Reasoning-Effort` | `requested=…; sent=…; default=…; supported=…; catalog_is_reasoning=…` |
+| 用量行 | `reasoning_effort_requested`（请求）、`reasoning_effort`（实际下发，空串=请求了但未下发）、`reasoning_effort_default`（目录默认档）、`reasoning_effort_supported`、`reasoning_model_is_reasoning` |
+| 看板「最近请求」档位列 | 未指定 → 上游默认 X；请求 → 实际（挪档黄 / 未下发红）；目录未标记思考模型时追加提示 |
+| 运行日志 | 对 `is_reasoning=false` 的模型转发档位时，每个模型一条 WARN |
 
 实测结论（DeepSeek-Flash，`reasoning_effort=high`）：
 
