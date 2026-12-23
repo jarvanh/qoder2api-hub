@@ -23,10 +23,10 @@ def big_tool(seed, n=140):
 
 
 def history(extra_user=False):
-    """3 轮工具调用历史；extra_user=True 模拟「用户插一句话」。"""
+    """5 轮工具调用历史；extra_user=True 模拟「用户插一句话」。"""
     msgs = [{"role": "system", "content": "sys"},
             {"role": "user", "content": "start"}]
-    for i in (1, 2, 3):
+    for i in (1, 2, 3, 4, 5):
         msgs.append({"role": "assistant", "content": "",
                      "tool_calls": [{"id": "call_%d" % i, "type": "function",
                                      "function": {"name": "Bash",
@@ -73,11 +73,12 @@ check("#48 不同长度内容 -> 标记仍逐字相同（只差首尾正文）",
       P._shrink_tool_result(big_tool(9, 200), 2000)
       == P._shrink_tool_result(big_tool(9, 200), 2000))
 
-# ---- 3) 默认 tail 策略：只保护最后 1 条，其余削
+# ---- 3) 默认 tail 策略：保护最后 3 条（issue #185），其余削
 _bodies = tool_bodies(flat(history(False)))
 _full = sum(1 for b in _bodies if len(b) > 8000)
-check("#48 默认策略下只有最后 1 条工具结果保持完整（其余被削）",
-      _full == 1, [len(b) for b in _bodies])
+check("#48/#185 默认策略下最近 3 条工具结果保持完整、更早的被削",
+      _full == 3 and "已省略" in _bodies[0] and "已省略" in _bodies[1],
+      [len(b) for b in _bodies])
 
 # ---- 4) all 策略：全部削（缓存最稳）
 os.environ["QD_TOOL_RESULT_SCOPE"] = "all"

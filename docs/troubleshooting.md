@@ -47,13 +47,25 @@
 
 ### 聊天一直排队，或频繁 10605 / 429
 
-这是上游的风控和容量控制，不是网关故障。网关会按 `retryAfterSeconds` 自动等待重试（默认最多 6 轮、共 10 分钟）。可以按以下顺序排查：
+这是上游的风控和容量控制，不是网关故障。排队在产出任何内容之前到达时网关立即返回 `503` + `Retry-After`（不再先开流等待）；非流式或流内重试受 `QD_QUEUE_MAX_ROUNDS`（默认 3）、`QD_QUEUE_WAIT_MAX_SECS`（默认 180）和 `QD_QUEUE_WAIT_BUDGET_SECS`（默认 600）约束。可以按以下顺序排查：
 
 1. 运行 `python scripts/risk_diag.py`，或查看 `/health` 的 `risk` 字段，确认是排队、限流还是拒绝
 2. 在容器或数据中心出口上使用国际版账号，最容易被排队。考虑换住宅出口，或改用国内版
 3. 同一账号并发过高时，设 `QD_TRAFFIC_GUARD=on` 限制每个账号的并发和请求节奏，见[流量守卫](configuration.md#流量守卫)
 
 原理和更多处置办法见[风控与排队](risk-control-and-queueing.md)、[风控处置手册](risk-control-playbook.md)。
+
+### 升级后提示「面板尚未设置密码」，但之前设过密码
+
+v1.10.2 起停用了旧版内置默认口令 `admin`。旧版本里把面板密码设成 `admin` 时只记录了「使用默认密码」，没有保存自定义摘要；升级后会被视为未设置密码并锁定面板，这是安全策略而不是每次升级都会重置。请到服务器终端设置一个**至少 12 位、非默认**的新密码：
+
+```bash
+# 直接运行或 Docker 部署
+python qoder_proxy.py --set-panel-password
+docker compose exec qoder-proxy python qoder_proxy.py --set-panel-password
+```
+
+设置后密码以 PBKDF2-SHA256 摘要保存在账号目录的 `settings.json`，之后的升级和重启都会保留，只需用它登录一次（改密或安全升级时旧浏览器会话失效一次）。Docker 部署请确认 `./accounts` 卷没有在重建容器时丢失。详见[配置 · 面板密码](configuration.md#面板密码)。
 
 ### 内容安全审核拒绝（`content_policy_rejected`）
 

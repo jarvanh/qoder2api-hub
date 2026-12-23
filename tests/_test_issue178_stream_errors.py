@@ -176,6 +176,10 @@ with tempfile.TemporaryDirectory(prefix="q178-") as tmp:
                 check("normal %s streaming still completes" % endpoint,
                       status == 200 and ("response.completed" in body or "message_stop" in body), body[-160:])
 
+            # Let the handler thread finish recording usage for the normal streams
+            # above before resetting the mocks; reading the final chunk can return
+            # just before the server calls record_usage.
+            time.sleep(0.1)
             with mock.patch.object(P, "QUEUE_MODE", "fast"):
                 state.update(mode="queue", calls=0)
                 usage.reset_mock()

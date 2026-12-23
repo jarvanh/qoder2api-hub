@@ -38,6 +38,8 @@ python qoder_proxy.py [--accounts-dir DIR] (--set-panel-password | --backup-acco
 
 非空的客户端系统提示词优先，其次是非空启动参数 `--system-prompt`；空字符串不覆盖下一级。两者都没有时，网关默认发送 Qoder 模板自带的提示词。显式传入 `--system-prompt "You are a helpful assistant."` 时，这段文字作为自定义值发送。
 
+客户端一次发送多条 `system` / `developer` 消息时（例如 pydantic-ai 把每条 instruction 单独发成一条），网关按出现顺序用空行把它们合并成一条系统提示词再发给上游，不再只保留第一条。设 `QD_MERGE_SYSTEM_MESSAGES=0`（或 `off`）可回退旧的「只取第一条」行为；没有任何 system 内容时仍按上面的回退规则处理。
+
 在「设置 → 系统提示词」勾选「清空 Qoder 默认提示词」并保存。没有自定义提示词的新请求将省略 Qoder 的默认提示词。Kimi 调用工具时仍会收到网关的工具协议指令。
 
 ## 面板密码
@@ -227,12 +229,15 @@ Redis 仅开放 Compose 内部网络，数据由专用命名卷保存。
 | 变量 | 默认值 | 说明 |
 |---|---|---|
 | `QD_STRUCTURED_TOOL_HISTORY` | `auto` | 工具调用历史以结构化形式发给上游。`auto` 在 CN / INTL 的 Qwen / GLM / DeepSeek / Kimi 上启用；也可设为 `on` / `off` |
+| `QD_MERGE_SYSTEM_MESSAGES` | `1` | 合并客户端发来的多条 `system` / `developer` 消息（按序用空行连接）；`0` / `off` 回退只取第一条 |
 | `QD_TOOL_RESULT_KEEP` | `2000` | 截短历史工具结果时，头尾各保留的字符数；`0` / `off` 表示不截短 |
 | `QD_TOOL_RESULT_SCOPE` | `tail` | 截短范围：`tail` 只保留最后 N 条完整、`all` 全部截短、`turn` 是旧行为（会破坏前缀缓存） |
-| `QD_TOOL_RESULT_KEEP_TAIL` | `1` | `tail` 模式下保留完整的最后几条 |
+| `QD_TOOL_RESULT_KEEP_TAIL` | `3` | `tail` 模式下保留完整的最后几条（v1.10.9 起默认 3，此前为 1） |
 | `QD_TOOLCHOICE_NONE_DROPS_TOOLS` | `0` | 设为 `1` 时，`tool_choice="none"` 的请求会连同 `tools` 一起删掉（旧行为） |
 | `QD_KEEP_TOPLEVEL_IMAGES` | `0` | 设为 `1` 时，图片除了放在消息内容里，还会在请求体顶层再放两份（旧行为，仅供排查。会让多图请求的体积变成 3 倍） |
 | `QD_IDENTITY_GUARD` | `off` | 出站身份句守卫：中和第三方 Agent 品牌身份句，见下文「出站身份句守卫」 |
+
+历史工具结果截短只保留最近 `QD_TOOL_RESULT_KEEP_TAIL` 条为全文，更早的结果头尾各保留 `QD_TOOL_RESULT_KEEP` 字符，中间用固定省略标记替代（标记不含字数，保住前缀缓存）。默认保护最近 3 条；**Agent / 工具密集型客户端如果需要在后续轮次回看更早的完整工具输出，建议设 `QD_TOOL_RESULT_KEEP=0` 关闭截短**，代价是提示词随会话变长。省略标记只提示「可重新调用对应工具或读取原始内容」，不假定工具一定是命令。
 
 ### Anthropic 入口
 
