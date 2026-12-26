@@ -27,12 +27,15 @@
 
 | 项 | 值 |
 |---|---|
-| `cosy-version` | `1.1.75`，可用 `QD_COSY_VERSION` 覆盖 |
+| `cosy-version` | `1.2.2-hotfix.2`（Qoder 桌面端 0.6.12 内置 worker；官方 CLI 1.2.5 同源），可用 `QD_COSY_VERSION` 覆盖 |
+| 客户端归属档案 | 默认桌面 app：`Cosy-ClientType: 10`、`Cosy-Business-Product: app`、`Cosy-Scene: app`、`Cosy-Data-Policy: disagree`；`QD_COSY_PROFILE=cli` 回退 CLI 形态（5 / cli / assistant / agree） |
 | 推理 / 模型列表的 User-Agent | `undici`（官方 CLI 不设 UA，由其 HTTP 库补默认值） |
 | 桌面客户端版本（签到请求头中使用） | `0.4.8`，可用 `QD_DESKTOP_VERSION` 覆盖 |
 | 签到 / 活动请求头 | 与官方桌面端一致：`Accept: application/json`、`User-Agent: Qoder`、`Authorization`、`Cosy-ClientType: 10`、`Cosy-Version`，有真实身份时再带 `Cosy-Machine*`（主机名取本机 hostname）；领取请求另带 `Content-Type` |
 | 国内版推理主机 | `gateway.qoder.com.cn` |
-| 国际版推理主机 | `api3.qoder.sh`，传输失败时依次切换到 `api2` / `api1`（与官方客户端的候选顺序一致，可用 `QD_INTL_GATEWAY` 覆盖） |
+| 国际版推理主机 | `api.qoder.sh`（桌面端 0.6.12 站点表首选），传输失败时依次切换到 `api3` / `api2` / `api1`（可用 `QD_INTL_GATEWAY` 覆盖） |
+| 模型清单 | 新版 `GET {gateway}/qsvr/api/v3/model/list?categories=qcode`（原始访问令牌 Bearer，桌面端 0.6.12 worker 同款）+ 旧版 `COSY 签名 GET /algo/api/v2/model/list?Encode=1` 合并；v3 只含编程模型子集（3 个），v2 含全量（16 个），合并后 v3 条目优先、v2 补全 |
+| 排队协议 | 10605 排队为带租约队列：`GET /algo/api/v2/service/ask/queue/status?requestSetId=&modelKey=&queueType=` 轮询状态（isQueued=false 且 serviceAvailable≠false 才重发）；放弃/耗尽时 `POST /algo/api/v2/service/ask/finish?Encode=1`（body=`qoder_encode({payload:JSON({model_key,request_set_id,user_id,time_consumed}),encodeVersion:"1"})`）释放租约 |
 | 账号接口的 User-Agent | 国内版 `QoderWork/1.1.75`，国际版 `Qoder/1.1.75` |
 | `X-Request-ID` | 每个请求纯随机的 32 位 hex |
 

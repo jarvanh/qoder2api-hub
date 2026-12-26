@@ -290,7 +290,9 @@ check("#40 403 后用桌面头重试一次并成功",
 
 
 def _fake403_mismatch(url, method=None, headers=None, **kw):
-    if "openapi.qoder.sh" in url or "/api/v2/quota" not in url:
+    # 国际版新版 openapi 首选 api.qoder.sh（旧 openapi.qoder.sh 仍回退），
+    # 统一按 qoder.sh 域判断；国内版 gateway.qoder.com.cn 成功 -> 区域标记错误
+    if "qoder.sh" in url or "/api/v2/quota" not in url:
         raise urllib.error.HTTPError(url, 403, "Forbidden", {},
                                      io.BytesIO(b'{"code":"WAF"}'))
     # 另一区（国内）可用 -> 说明是区域标记错误

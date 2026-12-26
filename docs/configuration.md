@@ -59,7 +59,7 @@ python qoder_proxy.py [--accounts-dir DIR] (--set-panel-password | --backup-acco
 
 - 每个 Key 有名称，可以单独启用 / 停用 / 删除，删除后立即失效
 - 每个 Key 可以绑定出口：
-  - **国际版**：走 `api3.qoder.sh`，连不上时依次切换到 `api2` / `api1`
+  - **国际版**：走 `api.qoder.sh`（桌面端 0.6.12 起的首选），连不上时依次切换到 `api3.qoder.sh` / `api2.qoder.sh` / `api1.qoder.sh`
   - **国内版**：按选中账号的实际入口走公网 `gateway.qoder.com.cn` 或企业实例专属网关；Key 绑定区域不覆盖账号的 VPC 选择
   - **不绑定**：跟随看板顶部的全局出口
 - 请求的模型和 Key 绑定的出口不匹配时，直接返回 400，给出说明
@@ -180,7 +180,7 @@ Redis 仅开放 Compose 内部网络，数据由专用命名卷保存。
 | `QD_AFFINITY_BY_PREFIX` | `1` | 同一段对话固定使用同一个账号，以命中上游的前缀缓存 |
 | `QD_AFFINITY_MAX_MSGS` | `0` | 对话超过 N 条消息后不再固定账号，`0` 表示不限制 |
 | `QD_AFFINITY_DEBUG` | `0` | 打印会话亲和的调试日志 |
-| `QD_INTL_GATEWAY` | `https://api3.qoder.sh` | 国际版推理主机。连接失败时依次切换到 `api2` / `api1` |
+| `QD_INTL_GATEWAY` | `https://api.qoder.sh` | 国际版推理主机（桌面端 0.6.12 首选）。连接失败时依次切换到 `api3` / `api2` / `api1` |
 | `QD_CN_VPC_ENDPOINT` | — | 国内版默认 VPC 实例名或专属域（如 `TARGET` / `TARGET.vpc.qoder.com.cn`）。账号显式实例 / 显式公网、凭证域推断优先于该默认；未设且无其它来源时走公网。按账号推导 openapi / gateway / website，VPC 不回退公网。仅 CN 生效，见[企业 VPC 专属域](accounts.md#企业-vpc-专属域cn) |
 
 ### 会话缓存保温（可选）
@@ -274,7 +274,9 @@ Redis 仅开放 Compose 内部网络，数据由专用命名卷保存。
 | `QD_MACHINE_IDENTITY_RESET` | — | 设为 `1` 时，启动后清空缓存并换新身份 |
 | `QD_MACHINE_IDENTITY_VOTE` | `1` | 首次采集身份时多次采样取多数，设为 `0` 时只采一次 |
 | `QD_DESKTOP_VERSION` | `0.4.8` | 覆盖签到请求里上报的桌面客户端版本号 |
-| `QD_COSY_VERSION` | `1.1.75` | 覆盖推理 / 模型请求里上报的 CLI 版本号（`cosy-version` 请求头与签名 payload） |
+| `QD_COSY_VERSION` | `1.2.2-hotfix.2` | 覆盖推理 / 模型请求里上报的客户端版本号（`cosy-version` 请求头与签名 payload）。默认对齐 Qoder 桌面端 0.6.12 内置 worker runtime |
+| `QD_COSY_PROFILE` | `app` | 客户端归属档案：`app` = 桌面端（ClientType 10 / Business-Product app / Scene app / Data-Policy disagree，Magpie 0.2.100+ 同款）；`cli` = 旧 CLI 形态（5 / cli / assistant / agree） |
+| `QD_QUEUE_PROTOCOL` | `1` | 上游 10605 排队时按官方协议轮询 `queue/status` 并在放弃时调用 `ask/finish` 释放租约；`0` 退回纯 sleep |
 | `QD_DEVICE_ID_LEGACY` | `0` | 设为 `1` 时，推理用的设备码保持 v1.5.9 之前的 32 位 hex 形态（默认是 UUIDv4 形态）。从旧版本升级、不想让上游把存量账号看成换了设备时使用 |
 | `QD_COSY_OS_HEADERS` | `1` | 请求携带 `cosy-machineos`（SSE 另带 `cosy-machinehostname`）请求头，`0` 表示关闭 |
 | `QD_COSY_MACHINE_OS` | 按运行平台 | 覆盖 `cosy-machineos` 的取值；默认 Windows 上为 `x86_64_win32`、其他平台为 `x86_64_linux`，设为 `auto` 时按系统与架构自动识别（`{x86_64,aarch64}_{win32,darwin,linux}`） |

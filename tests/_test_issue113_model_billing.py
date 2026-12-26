@@ -18,8 +18,8 @@ _sign = io.open(os.path.join(ROOT, 'qoder_sign.py'), encoding='utf-8').read()
 _dash = io.open(os.path.join(ROOT, 'dashboard.html'), encoding='utf-8').read()
 
 print("[#113] 客户端身份可覆盖（对齐用户自己的 CLI 版本）")
-check('COSY_CLIENT_TYPE 存在且默认 5（原行为不变）',
-      S.COSY_CLIENT_TYPE == '5', S.COSY_CLIENT_TYPE)
+check('COSY_CLIENT_TYPE 默认 10（桌面 app 0.6.12 档案）且支持覆盖',
+      S.COSY_CLIENT_TYPE == '10' and 'QD_COSY_CLIENTTYPE' in _sign, S.COSY_CLIENT_TYPE)
 check('签名头用的是变量而不是硬编码',
       '"cosy-clienttype": COSY_CLIENT_TYPE,' in _sign)
 check('UA 可用 QD_COSY_UA 覆盖',

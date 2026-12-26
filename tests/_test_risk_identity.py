@@ -40,13 +40,17 @@ check("#64 活动链路与推理链路报的 cosy-machineos 一致",
       A.MACHINE_OS == S.COSY_MACHINE_OS and _h1.get("cosy-machineos") == A.MACHINE_OS,
       (A.MACHINE_OS, S.COSY_MACHINE_OS))
 _proxy_src = open(os.path.join(ROOT, "qoder_proxy.py"), encoding="utf-8").read()
-check("#64 CLI 1.1.75 推理头含 business-product/type/scene、clientip，UA 为 undici 默认值且 proxy 不覆盖",
-      _h1.get("cosy-business-product") == "cli"
+check("#64 桌面 0.6.12 app 档案：推理头 app/agent/app/disagree，无 ClientIp，UA=undici 且 proxy 不覆盖",
+      _h1.get("cosy-business-product") == "app"
       and _h1.get("cosy-business-type") == "agent"
-      and _h1.get("cosy-scene") == "assistant"
-      and _h1.get("cosy-data-policy") == "agree"
-      and _h1.get("cosy-clientip") == "169.254.198.161"
-      and _h_nosse.get("cosy-clientip") == "169.254.198.161"
+      and _h1.get("cosy-scene") == "app"
+      and _h1.get("cosy-data-policy") == "disagree"
+      and _h1.get("cosy-clienttype") == "10"
+      and _h1.get("cosy-version") == S.COSY_VERSION
+      and "cosy-clientip" not in _h1
+      and _h_nosse.get("cosy-clientip") == _h_nosse.get("cosy-machineid")
+      and _h_nosse.get("cosy-machinetoken") == _h_nosse.get("cosy-machineid")
+      and _h_nosse.get("cosy-machinetype") == "5"
       and _h1.get("user-agent") == "undici"
       and _h_nosse.get("user-agent") == "undici"
       and 'headers["User-Agent"] =' not in _proxy_src

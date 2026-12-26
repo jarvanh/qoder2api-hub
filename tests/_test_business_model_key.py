@@ -66,15 +66,17 @@ try:
     check("business.version 不再是 0.1.43 时代残留",
           _biz.get("version") != "0.1.43", _biz.get("version"))
 
-    print("[3] 既有 business 字段不受影响")
+    print("[3] business 字段形态（桌面 app 档案：product=app；type/stage 不变）")
     check("name 来自最新用户提示词",
           _biz.get("name") == "hi", _biz.get("name"))
     for _f in ("id", "begin_at", "product", "type", "stage"):
         check("保留字段 %s 仍在" % _f, _f in _biz, sorted(_biz.keys()))
-    check("product=cli / type=agent / stage=start（官方形态）",
+    check("product=app / type=agent / stage=start（桌面 0.6.12 app 档案）",
           (_biz.get("product"), _biz.get("type"), _biz.get("stage"))
-          == ("cli", "agent", "start"),
+          == ("app", "agent", "start"),
           (_biz.get("product"), _biz.get("type"), _biz.get("stage")))
+    check("session_type=app（桌面 app 档案）",
+          _body.get("session_type") == "app", _body.get("session_type"))
 
     print("[4] 双区与不同请求名形式都带正确的 model_key")
     _cn = P.build_qoder_body({"model": "Qwen3.8-Max",

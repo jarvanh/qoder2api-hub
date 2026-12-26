@@ -41,7 +41,8 @@ with tempfile.TemporaryDirectory() as d:
   exported=R.read_chat_models(path)
  check('snapshot refresh shares exact extraction rule',exported==rows)
  fake=types.SimpleNamespace(headers=lambda *a,**k:{})
- with mock.patch.object(P,'POOL',types.SimpleNamespace(pick=lambda **k:A.Account({"uid":"catalog-fixture","realm":"cn","vpcEndpoint":"","accessToken":"fixture"}))),mock.patch.object(P.SESSIONS,'get',return_value=fake),mock.patch.object(P,'gateway_candidates',return_value=['https://example.invalid']),mock.patch.object(P,'validate_public_http_url',side_effect=lambda x:x),mock.patch.object(P.urllib.request,'urlopen',return_value=io.BytesIO(plain)):
+ # v3 qcode 是新版首选：这里桩掉走旧 v2 响应（每个请求需新的 BytesIO，因 v3 探测会先读一次）
+ with mock.patch.object(P,'POOL',types.SimpleNamespace(pick=lambda **k:A.Account({"uid":"catalog-fixture","realm":"cn","vpcEndpoint":"","accessToken":"fixture"}))),mock.patch.object(P.SESSIONS,'get',return_value=fake),mock.patch.object(P,'gateway_candidates',return_value=['https://example.invalid']),mock.patch.object(P,'validate_public_http_url',side_effect=lambda x:x),mock.patch.object(P,'_read_dynamic_models_v3',return_value=[]),mock.patch.object(P.urllib.request,'urlopen',side_effect=lambda *a,**k: io.BytesIO(plain)):
   live=P.read_dynamic_models('cn')
  check('online discovery includes app-only QoDuck',[m for m,_ in live]==['shared','lmodel'])
  check('live metadata retains false and zero values',live[0][1]['enable'] is False and live[1][1]['price_factor']==0)
